@@ -1,0 +1,56 @@
+{
+  "expo": {
+    "name": "mobile-app",
+    "slug": "mobile-app",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": false,
+    "icon": "./assets/logo-rfs.jpg",
+    "splash": {
+      "image": "./assets/logo-rfs.jpg",
+      "resizeMode": "contain",
+      "backgroundColor": "#ffffff"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.liskeyla.mobileapp",
+      "icon": "./assets/logo-rfs.jpg",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/logo-rfs.jpg",
+        "backgroundColor": "#ffffff"
+      },
+      "icon": "./assets/logo-rfs.jpg",
+      "edgeToEdgeEnabled": true,
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.RECORD_AUDIO"
+      ],
+      "package": "com.liskeyla.mobileapp"
+    },
+    "web": {
+      "favicon": "./assets/logo-rfs.jpg"
+    },
+    "plugins": [
+      "expo-font",
+      "@react-native-community/datetimepicker",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "La app necesita acceso a la galería para evidencias de inspección.",
+          "cameraPermission": "La app usa la cámara para fotos y videos de inspección."
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "73770f19-14b2-43ac-8a15-9bf0e77a0426"
+      }
+    }
+  }
+}
