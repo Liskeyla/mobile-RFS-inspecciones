@@ -23,11 +23,15 @@ type MenuTileSpec = {
   labelKey: string;
   color: string;
   icon: keyof typeof Ionicons.glyphMap;
+  /** Icono secundario (p. ej. agua+luz en pruebas interna/externa). */
+  iconSecondary?: keyof typeof Ionicons.glyphMap;
   backupMode?: ReeferBackupMode;
   /** Sala PTI Reefer — solo RFS 1 (RFS 3 no ve este mosaico). */
   hubReeferPti?: true;
+  /** Visible únicamente en perfil RFS 3 (Dry). */
+  rfs3Only?: true;
   /** Flujos con UI propia (no lista estándar de inspección). */
-  moduleFlow?: 'pruebaLuz' | 'fotoServicios' | 'serviciosComplementarios';
+  moduleFlow?: 'pruebaLuz' | 'pruebaAgua' | 'fotoServicios' | 'serviciosComplementarios';
   /** Cola de despacho: booking (evacuación) o contenedores directos. */
   dispatchFlow?: 'booking' | 'containers';
 };
@@ -40,14 +44,14 @@ const TILES: MenuTileSpec[] = [
     color: '#2A6F7F',
     icon: 'clipboard-outline',
     backupMode: 'despacho',
-    dispatchFlow: 'containers',
+    dispatchFlow: 'booking',
   },
   {
     labelKey: 'menu.tile.registrarPreDespacho',
     color: '#2A6F7F',
     icon: 'list-outline',
     backupMode: 'despacho',
-    dispatchFlow: 'containers',
+    dispatchFlow: 'booking',
   },
   { labelKey: 'menu.tile.registrarReposicion', color: '#5B4D8F', icon: 'car-outline', backupMode: 'inspeccion' },
   {
@@ -57,7 +61,21 @@ const TILES: MenuTileSpec[] = [
     backupMode: 'despacho',
     dispatchFlow: 'booking',
   },
-  { labelKey: 'menu.tile.pruebaLuz', color: '#5B4D8F', icon: 'bulb-outline', moduleFlow: 'pruebaLuz' },
+  {
+    labelKey: 'menu.tile.pruebaLuz',
+    color: '#5B4D8F',
+    icon: 'bulb-outline',
+    iconSecondary: 'water-outline',
+    moduleFlow: 'pruebaLuz',
+  },
+  {
+    labelKey: 'menu.tile.pruebaAgua',
+    color: '#5B4D8F',
+    icon: 'water-outline',
+    iconSecondary: 'bulb-outline',
+    moduleFlow: 'pruebaAgua',
+    rfs3Only: true,
+  },
   { labelKey: 'menu.tile.moduloReefer', color: '#5B4D8F', icon: 'cog-outline', hubReeferPti: true },
   { labelKey: 'menu.tile.fotografia', color: '#5B4D8F', icon: 'camera-outline', moduleFlow: 'fotoServicios' },
   { labelKey: 'menu.tile.serviciosComplementarios', color: '#5B4D8F', icon: 'add-circle-outline', moduleFlow: 'serviciosComplementarios' },
@@ -73,7 +91,11 @@ export function MainMenuScreen({ navigation }: Props) {
 
   const resolvedProfile = resolveDemoProfile(profile);
 
-  const visibleTiles = TILES.filter((tile) => !(tile.hubReeferPti && resolvedProfile === 'rfs3'));
+  const visibleTiles = TILES.filter((tile) => {
+    if (tile.hubReeferPti && resolvedProfile === 'rfs3') return false;
+    if (tile.rfs3Only && resolvedProfile !== 'rfs3') return false;
+    return true;
+  });
 
   useLayoutEffect(() => {
     if (!resolvedProfile) {
@@ -92,6 +114,10 @@ export function MainMenuScreen({ navigation }: Props) {
     }
     if (tile.moduleFlow === 'pruebaLuz') {
       navigation.navigate('ColaOperativosLuz');
+      return;
+    }
+    if (tile.moduleFlow === 'pruebaAgua') {
+      navigation.navigate('ColaOperativosAgua');
       return;
     }
     if (tile.moduleFlow === 'fotoServicios') {
@@ -143,7 +169,14 @@ export function MainMenuScreen({ navigation }: Props) {
               ]}
             >
               <View style={styles.iconCircle}>
-                <Ionicons name={tile.icon} size={26} color={tile.color} />
+                {tile.iconSecondary ? (
+                  <View style={styles.iconPair}>
+                    <Ionicons name={tile.icon} size={20} color={tile.color} />
+                    <Ionicons name={tile.iconSecondary} size={20} color={tile.color} />
+                  </View>
+                ) : (
+                  <Ionicons name={tile.icon} size={26} color={tile.color} />
+                )}
               </View>
               <Text style={styles.tileLabel}>{t(tile.labelKey)}</Text>
             </Pressable>
@@ -209,6 +242,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 10,
+  },
+  iconPair: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
   },
   tileLabel: {
     color: '#fff',

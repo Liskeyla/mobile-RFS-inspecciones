@@ -39,7 +39,12 @@ import { SellosModal } from '../components/SellosModal';
 import { ScratchInspectionModal, type ScratchSideKey } from '../components/ScratchInspectionModal';
 import { capturePhoto, captureVideo } from '../services/mediaCapture';
 import { getSeteoPhotoUris } from '../services/dispatchService';
-import { getInspectionRecord } from '../services/inspectionService';
+import { getInspectionRecord, normalizeDespachoGateInServices } from '../services/inspectionService';
+import { PruebaLuzDespachoPanel } from '../components/PruebaLuzDespachoPanel';
+import {
+  despachoPuedeContinuar,
+  fetchPruebaLuzEstadoDespacho,
+} from '../services/pruebaLuzDespachoService';
 import type { CapturedMedia } from '../types/media';
 import {
   GateInServiceEntry,
@@ -51,6 +56,8 @@ import {
 } from '../types/domain';
 import { getContainerProduct, setContainerProduct } from '../utils/productStore';
 import {
+  SLOT_DESPACHO_RESPALDO_FOTO,
+  SLOT_DESPACHO_RESPALDO_VIDEO,
   SLOT_SELLOS,
   SLOT_VIDEO_GENERAL,
   slotBackupSegment,
@@ -60,7 +67,7 @@ import {
   slotOtros,
   slotTap,
 } from '../utils/slots';
-import { putInspectionDraft, takeInspectionDraft, type InspectionUiDraft } from '../utils/inspectionDraftStore';
+import { putInspectionDraft, takeInspectionDraft, getInspectionDraft, clearInspectionDraft, type InspectionUiDraft } from '../utils/inspectionDraftStore';
 import {
   CLASE_ABC,
   MODELO_MAQUINA_OPTS,
@@ -111,6 +118,14 @@ const SERVICE_TYPES_DRY: readonly GateInServiceTypeKey[] = [
 
 function gateInServiceTypesForProfile(isDryProfile: boolean): readonly GateInServiceTypeKey[] {
   return isDryProfile ? SERVICE_TYPES_DRY : SERVICE_TYPES_REEFER;
+}
+
+function isLavadoServiceType(serviceType: GateInServiceTypeKey): boolean {
+  return (
+    serviceType === 'lavadoSimple' ||
+    serviceType === 'lavadoRapido' ||
+    serviceType === 'lavadoQuimicos'
+  );
 }
 
 function isGateInServiceTypeKey(s: string): s is GateInServiceTypeKey {
@@ -434,9 +449,12 @@ export function InspectionScreen({ route, navigation }: Props) {
     demoProfile: demoProfileParam,
     dispatchProducto,
     dispatchTipoRefrigerado,
+    dispatchBooking,
     dispatchSeteoStatus = 'SIN_SETEO',
   } = route.params;
   const isDespachoFlow = backupMode === 'despacho';
+  /** En despacho el producto viene del booking, no del contenedor. */
+  const despachoProducto = dispatchProducto?.trim() ?? '';
   const [record, setRecord] = useState<InspectionRecord | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -499,12 +517,21 @@ export function InspectionScreen({ route, navigation }: Props) {
   const [selectedChoferId, setSelectedChoferId] = useState('turno');
   const [choferPickerOpen, setChoferPickerOpen] = useState(false);
 
+
   const draftSessionIdRef = useRef(
     `sess-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
   );
+  /** Clave estable para despacho: sobrevive salir del módulo (Guardar y continuar). */
+  const despachoCacheKey = useMemo(
+    () => `${containerCode}|despacho|${dispatchBooking ?? 'nobooking'}`,
+    [containerCode, dispatchBooking],
+  );
   const inspectionDraftKey = useMemo(
-    () => `${containerCode}|${backupMode}|${draftSessionIdRef.current}`,
-    [containerCode, backupMode],
+    () =>
+      isDespachoFlow
+        ? despachoCacheKey
+        : `${containerCode}|${backupMode}|${draftSessionIdRef.current}`,
+    [backupMode, containerCode, despachoCacheKey, isDespachoFlow],
   );
 
   const uiSnapshotRef = useRef<InspectionUiDraft | null>(null);
@@ -572,7 +599,7 @@ export function InspectionScreen({ route, navigation }: Props) {
         setOtrosOn(saved.otrosOn);
         setTapLeftSello(saved.tapLeftSello);
         setTapRightSello(saved.tapRightSello);
-        setProducto(saved.producto);
+        setProducto(isDespachoFlow && despachoProducto ? despachoProducto : saved.producto);
         setMediaBySlot(saved.mediaBySlot);
         setSellosDraft(saved.sellosDraft);
         setScratchSide(saved.scratchSide);
@@ -587,7 +614,11 @@ export function InspectionScreen({ route, navigation }: Props) {
         setFirmaPaths(saved.firmaPaths);
         const parsedFab = new Date(saved.fabDateIso);
         if (!Number.isNaN(parsedFab.getTime())) setFabDate(parsedFab);
-        setGateInServices(saved.gateInServices);
+        setGateInServices(
+          isDespachoFlow && record
+            ? normalizeDespachoGateInServices(saved.gateInServices, record.containerCode)
+            : saved.gateInServices,
+        );
         setSelectedChoferId(saved.selectedChoferId ?? 'turno');
         setManufactureYearEdit(saved.manufactureYearEdit ?? record.manufactureYear ?? '');
       };
@@ -597,7 +628,7 @@ export function InspectionScreen({ route, navigation }: Props) {
         setDamages(saved.damages);
       };
 
-      const saved = takeInspectionDraft(key);
+      const saved = isDespachoFlow ? getInspectionDraft(key) : takeInspectionDraft(key);
 
       if (saved) {
         if (rawAd && backupMode !== 'despacho') {
@@ -623,7 +654,7 @@ export function InspectionScreen({ route, navigation }: Props) {
           if (uiSnapshotRef.current) putInspectionDraft(key, uiSnapshotRef.current);
         });
       };
-    }, [backupMode, inspectionDraftKey, navigation, record, route.params.appendedDamage]),
+    }, [backupMode, inspectionDraftKey, navigation, record, route.params.appendedDamage, isDespachoFlow, despachoProducto]),
   );
 
   useEffect(() => {
@@ -637,12 +668,16 @@ export function InspectionScreen({ route, navigation }: Props) {
           if (Number.isFinite(y) && y > 1950) setFabDate(new Date(y, 0, 1));
         }
         const stored = getContainerProduct(r.containerCode);
-        if (stored) setProducto(stored);
+        if (isDespachoFlow && despachoProducto) {
+          setProducto(despachoProducto);
+        } else if (stored) {
+          setProducto(stored);
+        }
         setManufactureYearEdit(r.manufactureYear ?? '');
       })
       .catch((e: Error) => setError(e.message))
       .finally(() => setLoading(false));
-  }, [containerCode]);
+  }, [containerCode, isDespachoFlow, despachoProducto]);
 
   useEffect(() => {
     setSelectedChoferId('turno');
@@ -655,10 +690,10 @@ export function InspectionScreen({ route, navigation }: Props) {
     } else {
       setTipoRefrigerado((v) => v || record.tipoRefrigerado || 'CA');
     }
-    if (dispatchProducto) {
-      setProducto(dispatchProducto);
+    if (despachoProducto) {
+      setProducto(despachoProducto);
     }
-  }, [record, isDespachoFlow, dispatchTipoRefrigerado, dispatchProducto]);
+  }, [record, isDespachoFlow, dispatchTipoRefrigerado, despachoProducto]);
 
   useEffect(() => {
     if (record?.containerCode) {
@@ -670,6 +705,7 @@ export function InspectionScreen({ route, navigation }: Props) {
   const resolvedInspectionProfile =
     resolveDemoProfile(profile) ?? demoProfileParam ?? null;
   const rfs3LiteUi = resolvedInspectionProfile === 'rfs3';
+  const despachoRfs1Ui = isDespachoFlow && !rfs3LiteUi;
 
   const structuralPoints = useMemo(() => {
     const mapped = EIGHT_POINTS.map((p) =>
@@ -776,9 +812,10 @@ export function InspectionScreen({ route, navigation }: Props) {
       setOperatividad('operativo');
       const rawSvcs = record.gateInServices ?? [];
       setGateInServices(
-        rawSvcs
-          .filter((s) => isGateInServiceTypeKey(s.serviceType))
-          .map((s) => ({ ...s })),
+        normalizeDespachoGateInServices(
+          rawSvcs.filter((s) => isGateInServiceTypeKey(s.serviceType)),
+          record.containerCode,
+        ),
       );
       return;
     }
@@ -1136,6 +1173,7 @@ export function InspectionScreen({ route, navigation }: Props) {
   };
 
   const onSelectProducto = (value: string) => {
+    if (isDespachoFlow) return;
     setProducto(value);
     if (record?.containerCode) setContainerProduct(record.containerCode, value);
     setProductPickerOpen(false);
@@ -1155,14 +1193,13 @@ export function InspectionScreen({ route, navigation }: Props) {
   const operKey = normalizeOperatividadKey(operatividad);
   const operElegida = operKey !== '';
   const operativoSel = operKey === 'operativo';
-  const despachoDamages = isDespachoFlow;
-  const dañoPuedeAgregar = !isDespachoFlow;
+  const despachoDamagesReadonly = isDespachoFlow && !despachoRfs1Ui;
+  const dañoPuedeAgregar = !isDespachoFlow || despachoRfs1Ui;
   const verDanosDisabled = damages.length === 0 || operativoSel;
 
   const showCompletionGapsAlert = (
     context: 'guardar' | 'confirmar' | 'completado' = 'guardar',
   ) => {
-    if (isDespachoFlow) return;
     if (inspectionCompletion.complete) return;
     const lines = formatInspectionEvidenceGaps(inspectionCompletion.gaps, t);
     const { pointsTotal, pointsIncomplete } = inspectionCompletion;
@@ -1171,7 +1208,9 @@ export function InspectionScreen({ route, navigation }: Props) {
     let intro = t('insp.evidencia.guardarIntro', { n: pointsTotal });
 
     if (context === 'confirmar') {
-      intro = t('insp.evidencia.confirmarIntroInspeccion', { n: pointsTotal });
+      intro = isDespachoFlow
+        ? t('insp.evidencia.confirmarIntroDespacho', { n: pointsTotal })
+        : t('insp.evidencia.confirmarIntroInspeccion', { n: pointsTotal });
       if (pointsIncomplete > 0) {
         intro += `\n\n${t('insp.evidencia.confirmarFaltanPuntos', {
           faltan: pointsIncomplete,
@@ -1186,6 +1225,39 @@ export function InspectionScreen({ route, navigation }: Props) {
     Alert.alert(title, body, [{ text: 'OK' }]);
   };
 
+  const sellosDispatchSlot = (
+    <>
+      <Text style={styles.sectionTitleDispatch}>{t('despacho.section.sellos')}</Text>
+      <PrimaryBtn
+        label={t('insp.btn.agregarSello')}
+        onPress={() => {
+          setSellosDraft([...(mediaBySlot[SLOT_SELLOS] ?? [])]);
+          setSellosOpen(true);
+        }}
+      />
+    </>
+  );
+
+  const dispatchPanelBase = {
+    containerCode: record.containerCode,
+    isReefer: !rfs3LiteUi,
+    producto: isDespachoFlow ? despachoProducto : producto,
+    tipoRefrigerado,
+    onTipoRefrigeradoChange: setTipoRefrigerado,
+    seteoStatus: dispatchSeteoStatus,
+    onVerFotosSeteo: () => void openSeteoPhotos(),
+    sellosSlot: sellosDispatchSlot,
+    productoEditable: false,
+    onProductoPress: undefined,
+  };
+
+  const normalizeNavieraReporte = (line: string) => {
+    const u = line.toUpperCase();
+    if (u.includes('SEABOARD')) return 'SEABOARD';
+    if (u.includes('ONE')) return 'ONE';
+    return line;
+  };
+
   return (
     <>
       <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
@@ -1196,28 +1268,61 @@ export function InspectionScreen({ route, navigation }: Props) {
         <InfoStripe text={record.criterionSeaboard} />
         <InfoStripe text={record.criterionOne} />
 
-        {isDespachoFlow ? (
+        {despachoRfs1Ui ? (
+          <>
+            <SectionTitle title={t('insp.section.identificacion')} />
+            <Row>
+              <Field label={t('insp.field.codigo')} value={record.containerCode} />
+              <Field label={t('insp.field.naviera')} value={record.shippingLine} />
+            </Row>
+
+            <SectionTitle title={t('insp.section.especs')} />
+            <Row>
+              <Field label={t('insp.field.maxGross')} value={record.maxGrossKg} />
+              <Field label={t('insp.field.maxPayload')} value={record.maxPayloadKg} />
+            </Row>
+            <Row>
+              <Field label={t('insp.field.tare')} value={record.tareKg} />
+              <View style={styles.fieldWrap}>
+                <Text style={styles.label}>{t('insp.field.year')}</Text>
+                <TextInput
+                  style={styles.input}
+                  value={manufactureYearEdit}
+                  onChangeText={(txt) =>
+                    setManufactureYearEdit(txt.replace(/[^\d]/g, '').slice(0, 4))
+                  }
+                  keyboardType="number-pad"
+                  maxLength={4}
+                  placeholderTextColor="#94A3B8"
+                  placeholder={record.manufactureYear}
+                />
+              </View>
+            </Row>
+
+            <Row>
+              <SelectCell
+                label={t('insp.field.modelo')}
+                placeholder={PLACEHOLDER_MODELO_MAQ}
+                value={modeloMaquina}
+                disabled
+                onPress={() => {}}
+              />
+              <SelectCell
+                label={t('insp.field.tipoRef')}
+                placeholder={PLACEHOLDER_TIPO_REF}
+                value={tipoRefrigerado}
+                disabled={false}
+                onPress={() => setPickTarget('tipoRef')}
+              />
+            </Row>
+
+            <DispatchDespachoPanel {...dispatchPanelBase} parts={['sellos']} />
+          </>
+        ) : isDespachoFlow ? (
           <>
             <DispatchDespachoPanel
-              containerCode={record.containerCode}
-              isReefer={!rfs3LiteUi}
-              producto={producto || dispatchProducto || ''}
-              tipoRefrigerado={tipoRefrigerado}
-              onTipoRefrigeradoChange={setTipoRefrigerado}
-              seteoStatus={dispatchSeteoStatus}
-              onVerFotosSeteo={() => void openSeteoPhotos()}
-              sellosSlot={
-                <>
-                  <Text style={styles.sectionTitleDispatch}>{t('despacho.section.sellos')}</Text>
-                  <PrimaryBtn
-                    label={t('insp.btn.agregarSello')}
-                    onPress={() => {
-                      setSellosDraft([...(mediaBySlot[SLOT_SELLOS] ?? [])]);
-                      setSellosOpen(true);
-                    }}
-                  />
-                </>
-              }
+              {...dispatchPanelBase}
+              parts={['machine', 'sellos', 'gateInDamages']}
             />
             <SectionTitle title={t('insp.field.operatividad')} />
             <Text style={styles.claseLockedHint}>{t('insp.dano.dispatchOperReadonly')}</Text>
@@ -1325,6 +1430,9 @@ export function InspectionScreen({ route, navigation }: Props) {
             />
           </Row>
         )}
+
+        </>
+        ) : null}
 
         <Text style={styles.sectionUnderline}>{t('insp.section.visual')}</Text>
         <SectionTitle plain title={t('insp.section.nomenclatura')} />
@@ -1482,7 +1590,7 @@ export function InspectionScreen({ route, navigation }: Props) {
           </View>
         </View>
 
-        {rfs3LiteUi ? (
+        {rfs3LiteUi && !despachoRfs1Ui && !isDespachoFlow ? (
           <View style={styles.fieldWrapFull}>
             <Text style={styles.label}>{t('insp.field.producto')}</Text>
             <Pressable
@@ -1508,10 +1616,18 @@ export function InspectionScreen({ route, navigation }: Props) {
             </Text>
           </View>
         ) : null}
-        </>
+
+        {isDespachoFlow && despachoProducto ? (
+          <View style={styles.fieldWrapFull}>
+            <Field label={t('insp.field.producto')} value={despachoProducto} disabled />
+          </View>
         ) : null}
 
-        {!isDespachoFlow ? (
+        {despachoRfs1Ui ? (
+          <DispatchDespachoPanel {...dispatchPanelBase} parts={['gateInDamages']} />
+        ) : null}
+
+        {!isDespachoFlow || despachoRfs1Ui ? (
         <>
         <SectionTitle title={t('insp.field.operatividad')} />
         <SelectCell
@@ -1523,12 +1639,16 @@ export function InspectionScreen({ route, navigation }: Props) {
           fullWidth
         />
 
-        <SectionTitle title={t('insp.section.damages')} />
+        <SectionTitle
+          title={
+            despachoRfs1Ui ? t('insp.section.descripcionDanos') : t('insp.section.damages')
+          }
+        />
         <Text style={styles.boldSm}>{t('insp.dano.registrados', { n: damages.length })}</Text>
         {!operElegida ? (
           <Text style={styles.muted}>{t('insp.dano.eligeOperatividad')}</Text>
         ) : null}
-        {despachoDamages ? (
+        {despachoDamagesReadonly ? (
           <Text style={styles.claseLockedHint}>{t('insp.dano.dispatchListaInspeccion')}</Text>
         ) : null}
         <View style={styles.damageRegisteredBox}>
@@ -1547,7 +1667,7 @@ export function InspectionScreen({ route, navigation }: Props) {
                 <Text style={[styles.textDark, styles.damageRowText]} numberOfLines={4}>
                   {d.summary}
                 </Text>
-                {!despachoDamages && !operativoSel ? (
+                {!despachoDamagesReadonly && !operativoSel ? (
                   <Pressable
                     hitSlop={10}
                     onPress={() => setDamagePendingDelete(d.id)}
@@ -1580,6 +1700,13 @@ export function InspectionScreen({ route, navigation }: Props) {
             }
           />
         </View>
+
+        </>
+        ) : null}
+
+        {despachoRfs1Ui ? (
+          <DispatchDespachoPanel {...dispatchPanelBase} parts={['machine']} />
+        ) : null}
 
         <SectionTitle title={t('insp.section.anexo')} />
         <View style={styles.backupTable}>
@@ -1619,11 +1746,26 @@ export function InspectionScreen({ route, navigation }: Props) {
           })}
         </View>
 
-        <SectionTitle title={t('insp.section.services')} />
-        <Text style={styles.boldSm}>{t('insp.servicios.registrados', { n: gateInServices.length })}</Text>
+        {despachoRfs1Ui ? (
+          <>
+            <SectionTitle title={t('insp.section.respaldoDespacho')} />
+            <View style={styles.respaldoDespachoRow}>
+              <PrimaryBtnSmall
+                label={t('insp.btn.tomarFoto')}
+                onPress={() => void handleCapturePhoto(SLOT_DESPACHO_RESPALDO_FOTO)}
+              />
+              <PrimaryBtnSmall
+                label={t('insp.btn.grabarVideo')}
+                onPress={() => void handleCaptureVideo(SLOT_DESPACHO_RESPALDO_VIDEO)}
+              />
+            </View>
+          </>
+        ) : null}
+
+        <SectionTitle
+          title={isDespachoFlow ? t('despacho.serviciosGateIn') : t('insp.section.services')}
+        />
         <View style={styles.servicesPanel}>
-          <Text style={styles.servicesPanelHint}>{t('insp.servicios.hint')}</Text>
-          <Text style={styles.servicesListSubheading}>{t('insp.servicios.listadoTitulo')}</Text>
           {gateInServices.length === 0 ? (
             <Text style={styles.servicesPanelEmpty}>{t('insp.servicio.listaVacia')}</Text>
           ) : (
@@ -1634,17 +1776,28 @@ export function InspectionScreen({ route, navigation }: Props) {
                     <View style={styles.serviceIndexBadge}>
                       <Text style={styles.serviceIndexText}>{idx + 1}</Text>
                     </View>
-                    <Text style={styles.serviceRowTitle}>{labelGateInServiceType(t, s.serviceType)}</Text>
+                    <View style={styles.serviceRowTitleBlock}>
+                      <Text style={styles.serviceRowTitle}>
+                        {labelGateInServiceType(t, s.serviceType)}
+                      </Text>
+                      {isDespachoFlow && isLavadoServiceType(s.serviceType) ? (
+                        <Text style={styles.serviceEjecutadoBadge}>
+                          {t('despacho.ejecutado')}: {t('common.si')}
+                        </Text>
+                      ) : null}
+                    </View>
                   </View>
-                  <Pressable
-                    hitSlop={10}
-                    onPress={() => setServicePendingDelete(s.id)}
-                    style={styles.trashFab}
-                    accessibilityRole="button"
-                    accessibilityLabel={t('insp.servicio.eliminarAccesible')}
-                  >
-                    <Ionicons name="trash-outline" size={20} color="#B91C1C" />
-                  </Pressable>
+                  {!isDespachoFlow ? (
+                    <Pressable
+                      hitSlop={10}
+                      onPress={() => setServicePendingDelete(s.id)}
+                      style={styles.trashFab}
+                      accessibilityRole="button"
+                      accessibilityLabel={t('insp.servicio.eliminarAccesible')}
+                    >
+                      <Ionicons name="trash-outline" size={20} color="#B91C1C" />
+                    </Pressable>
+                  ) : null}
                 </View>
                 <View style={styles.serviceRowPhotos}>
                   <View style={styles.servicePhotoCol}>
@@ -1655,14 +1808,33 @@ export function InspectionScreen({ route, navigation }: Props) {
                       <View style={[styles.serviceThumb, styles.serviceThumbPlaceholder]} />
                     )}
                   </View>
+                  {isDespachoFlow && s.dispatchPhotoUri ? (
+                    <View style={styles.servicePhotoCol}>
+                      <Text style={styles.servicePhotoHint}>{t('insp.servicio.fotoDespacho')}</Text>
+                      <Image source={{ uri: s.dispatchPhotoUri }} style={styles.serviceThumb} />
+                    </View>
+                  ) : null}
                 </View>
               </View>
             ))
           )}
         </View>
-        <Text style={styles.lavados}>{t('insp.lavados')}</Text>
-        <PrimaryBtn label={t('insp.btn.agregarLavado')} onPress={openServiceAddModal} />
-        </>
+        {isDespachoFlow && rfs3LiteUi && record ? (
+          <PruebaLuzDespachoPanel
+            contenedor={record.containerCode}
+            naviera={normalizeNavieraReporte(record.shippingLine)}
+            tipoContenedor="40HC"
+            usuarioRegistro={profile ?? 'inspector.rfs'}
+            producto={despachoProducto}
+            booking={dispatchBooking}
+            esReefer={false}
+          />
+        ) : null}
+        {!isDespachoFlow ? (
+          <>
+            <Text style={styles.lavados}>{t('insp.lavados')}</Text>
+            <PrimaryBtn label={t('insp.btn.agregarLavado')} onPress={openServiceAddModal} />
+          </>
         ) : null}
 
         <SectionTitle title={t('insp.section.observaciones')} />
@@ -1672,7 +1844,7 @@ export function InspectionScreen({ route, navigation }: Props) {
           style={[styles.input, styles.textArea]}
         />
 
-        {!isDespachoFlow ? (
+        {!isDespachoFlow || despachoRfs1Ui ? (
         <>
         <SectionTitle title={t('insp.section.datosChofer')} />
         <Text style={styles.claseLockedHint}>{t('insp.chofer.hintSeleccion')}</Text>
@@ -1697,11 +1869,18 @@ export function InspectionScreen({ route, navigation }: Props) {
           <Pressable
             style={styles.footerLeft}
             onPress={() => {
-              if (!isDespachoFlow && !inspectionCompletion.complete) {
-                showCompletionGapsAlert('guardar');
-                return;
+              // Guardar borrador de lo capturado (no exige completar toda la evidencia).
+              if (uiSnapshotRef.current) {
+                putInspectionDraft(inspectionDraftKey, uiSnapshotRef.current);
               }
-              Alert.alert(t('insp.guardar.title'), t('insp.guardar.body'));
+              Alert.alert(t('insp.guardar.title'), t('insp.guardar.body'), [
+                {
+                  text: 'OK',
+                  onPress: () => {
+                    if (isDespachoFlow) navigation.goBack();
+                  },
+                },
+              ]);
             }}
           >
             <Text style={styles.footerLeftText}>{t('insp.btn.guardar')}</Text>
@@ -1710,24 +1889,55 @@ export function InspectionScreen({ route, navigation }: Props) {
           <Pressable
             style={styles.footerRight}
             onPress={() => {
-              if (!isDespachoFlow && !inspectionCompletion.complete) {
+              if (!inspectionCompletion.complete) {
                 showCompletionGapsAlert('confirmar');
                 return;
               }
-              if (!isDespachoFlow && !operElegida) {
+              if ((!isDespachoFlow || despachoRfs1Ui) && !operElegida) {
                 Alert.alert(
                   t('insp.dano.operatividadRequeridaTitle'),
                   t('insp.dano.operatividadRequeridaBody'),
                 );
                 return;
               }
+              if (isDespachoFlow && rfs3LiteUi) {
+                void (async () => {
+                  const estado = await fetchPruebaLuzEstadoDespacho({
+                    contenedor: record.containerCode,
+                    producto: despachoProducto,
+                    booking: dispatchBooking,
+                    esReefer: false,
+                  });
+                  if (!despachoPuedeContinuar(estado)) {
+                    Alert.alert(
+                      t('despacho.pruebaLuz.titulo'),
+                      t('despacho.pruebaLuz.bloqueoDespacho'),
+                    );
+                    return;
+                  }
+                  // Confirmar = enviar el despacho.
+                  if (uiSnapshotRef.current) {
+                    putInspectionDraft(inspectionDraftKey, uiSnapshotRef.current);
+                  }
+                  Alert.alert(t('insp.confirmar.title'), t('insp.confirmar.body'), [
+                    {
+                      text: 'OK',
+                      onPress: () => {
+                        clearInspectionDraft(inspectionDraftKey);
+                        navigation.goBack();
+                      },
+                    },
+                  ]);
+                })();
+                return;
+              }
               Alert.alert(t('insp.confirmar.title'), t('insp.confirmar.body'), [
                 {
                   text: 'OK',
-                  onPress: () =>
-                    isDespachoFlow
-                      ? navigation.goBack()
-                      : navigation.navigate('InspeccionesDry', { backupMode }),
+                  onPress: () => {
+                    clearInspectionDraft(inspectionDraftKey);
+                    navigation.navigate('InspeccionesDry', { backupMode });
+                  },
                 },
               ]);
             }}
@@ -2105,11 +2315,23 @@ function InfoStripe({ text }: { text: string }) {
   );
 }
 
-function Field({ label, value }: { label: string; value: string }) {
+function Field({
+  label,
+  value,
+  disabled,
+}: {
+  label: string;
+  value: string;
+  disabled?: boolean;
+}) {
   return (
     <View style={styles.fieldWrap}>
       <Text style={styles.label}>{label}</Text>
-      <TextInput style={styles.input} value={value} editable={false} />
+      <TextInput
+        style={[styles.input, disabled && styles.inputDisabled]}
+        value={value}
+        editable={false}
+      />
     </View>
   );
 }
@@ -2597,6 +2819,11 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: '#0D9488',
   },
+  respaldoDespachoRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 8,
+  },
   sectionPlain: { marginTop: 10, marginBottom: 4, fontSize: 13, color: '#6C7278', fontWeight: '600' },
   sectionUnderline: {
     marginTop: 14,
@@ -2622,6 +2849,11 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#111',
     backgroundColor: '#fff',
+  },
+  inputDisabled: {
+    backgroundColor: '#F1F5F9',
+    color: '#64748B',
+    borderColor: '#CBD5E1',
   },
   yearFieldHint: { fontSize: 11, color: '#64748B', marginTop: 6, lineHeight: 15 },
   placeholder: { color: '#A8A8A8', fontSize: 14, flex: 1 },
@@ -3359,6 +3591,8 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   serviceRowTitle: { fontSize: 15, fontWeight: '700', color: '#111', flex: 1 },
+  serviceRowTitleBlock: { flex: 1 },
+  serviceEjecutadoBadge: { fontSize: 12, fontWeight: '600', color: '#64748B', marginTop: 2 },
   serviceRowPhotos: { flexDirection: 'row', flexWrap: 'wrap', gap: 16, alignItems: 'flex-start' },
   servicePhotoCol: { alignItems: 'center', gap: 6, maxWidth: 140 },
   serviceThumb: { width: 72, height: 72, borderRadius: 10, backgroundColor: '#CBD5E1' },

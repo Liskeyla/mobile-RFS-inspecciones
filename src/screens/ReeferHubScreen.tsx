@@ -17,6 +17,7 @@ type Row = {
     | 'PtiEstimacion'
     | 'PtiSeteoTemperatura'
     | 'PtiEstanqueidad'
+    | 'PtiPostRepairInicioCola'
     | 'PtiPostRepair'
   >;
 };
@@ -27,6 +28,7 @@ const ROWS: Row[] = [
   { title: 'Registro de Estimación', route: 'PtiEstimacion' },
   { title: 'Registro de Seteo de temperatura', route: 'PtiSeteoTemperatura' },
   { title: 'Registro de Estanqueidad', route: 'PtiEstanqueidad' },
+  { title: 'Inicio de PTI Post Repair', route: 'PtiPostRepairInicioCola' },
   { title: 'Registro de PTI de Post Repair', route: 'PtiPostRepair' },
 ];
 
@@ -47,6 +49,9 @@ export function ReeferHubScreen({ navigation }: Props) {
         break;
       case 'PtiEstanqueidad':
         navigation.navigate('PtiEstanqueidad');
+        break;
+      case 'PtiPostRepairInicioCola':
+        navigation.navigate('PtiPostRepairInicioCola');
         break;
       case 'PtiPostRepair':
         navigation.navigate('PtiPostRepair');

@@ -22,11 +22,15 @@ export type DispatchContainerQueueItem = {
   bookingId: string;
   producto: string;
   tipoRefrigerado: string;
+  /** Etiqueta visible en cola demo de Prueba de Luz (booking DEMO-LUZ-2026). */
+  demoPruebaLuzLabel?: string;
 };
 
 export type SeteoMachineConfig = {
   temperaturaC: string;
   temperaturaF: string;
+  humiditySetting: string;
+  ventilationSetting: string;
   o2Setting: string;
   co2Setting: string;
   nombreTecnico: string;

@@ -12,7 +12,6 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useI18n } from '../i18n/I18nContext';
 import {
   getGateInDamagesDisplay,
@@ -25,9 +24,12 @@ import type {
   SeteoMachineConfig,
 } from '../types/dispatch';
 import { SelectModal } from './SelectModal';
+import { PLACEHOLDER_PRODUCTO } from '../screens/productOptions';
 import { PLACEHOLDER_TIPO_REF, TIPO_REFRIGERADO_OPTS } from '../screens/picklists';
 
 const TEAL = '#0D9488';
+
+export type DispatchPanelPart = 'machine' | 'sellos' | 'gateInDamages' | 'gateInServices';
 
 type Props = {
   containerCode: string;
@@ -37,8 +39,11 @@ type Props = {
   onTipoRefrigeradoChange: (v: string) => void;
   seteoStatus: 'EJECUTADO' | 'SIN_SETEO';
   onVerFotosSeteo?: () => void;
-  /** Sellos y contenido intermedio (entre botones de seteo y daños Gate In). */
   sellosSlot?: ReactNode;
+  /** Orden de bloques; por defecto todos (layout compacto RFS 3). */
+  parts?: DispatchPanelPart[];
+  onProductoPress?: () => void;
+  productoEditable?: boolean;
 };
 
 function CancelReasonModal({
@@ -134,6 +139,8 @@ function ServicePhotosModal({
   );
 }
 
+const ALL_PARTS: DispatchPanelPart[] = ['machine', 'sellos', 'gateInDamages', 'gateInServices'];
+
 export function DispatchDespachoPanel({
   containerCode,
   isReefer,
@@ -143,6 +150,9 @@ export function DispatchDespachoPanel({
   seteoStatus,
   onVerFotosSeteo,
   sellosSlot,
+  parts = ALL_PARTS,
+  onProductoPress,
+  productoEditable = false,
 }: Props) {
   const { t } = useI18n();
   const [tipoPickerOpen, setTipoPickerOpen] = useState(false);
@@ -156,32 +166,35 @@ export function DispatchDespachoPanel({
     null,
   );
 
+  const show = (part: DispatchPanelPart) => parts.includes(part);
+
   useEffect(() => {
     let cancelled = false;
     (async () => {
+      const needSeteo = show('machine') && isReefer;
+      const needDamages = show('gateInDamages');
+      const needServices = show('gateInServices');
       const [cfg, dmg, svc] = await Promise.all([
-        isReefer ? getSeteoConfig(containerCode) : Promise.resolve(null),
-        getGateInDamagesDisplay(),
-        getGateInServicesDisplay(containerCode),
+        needSeteo ? getSeteoConfig(containerCode) : Promise.resolve(null),
+        needDamages ? getGateInDamagesDisplay() : Promise.resolve([]),
+        needServices ? getGateInServicesDisplay(containerCode) : Promise.resolve([]),
       ]);
       if (cancelled) return;
       if (cfg) {
         setSeteo(cfg);
         setFiltrosCortinas(cfg.filtrosCortinas);
       }
-      setGateInDamages(dmg);
-      setGateInServices(svc);
+      if (needDamages) setGateInDamages(dmg);
+      if (needServices) setGateInServices(svc);
     })();
     return () => {
       cancelled = true;
     };
-  }, [containerCode, isReefer]);
-
-  const showReeferMachine = isReefer;
+  }, [containerCode, isReefer, parts.join(',')]);
 
   return (
     <View style={styles.wrap}>
-      {showReeferMachine ? (
+      {show('machine') && isReefer ? (
         <>
           <View style={styles.fieldRow}>
             <Text style={styles.fieldLabel}>{t('insp.field.tipoRef')}</Text>
@@ -200,12 +213,12 @@ export function DispatchDespachoPanel({
             <Text style={styles.fieldValue}>{seteo?.temperaturaF ?? '—'}</Text>
           </View>
           <View style={styles.fieldRow}>
-            <Text style={styles.fieldLabel}>{t('despacho.o2')}</Text>
-            <Text style={styles.fieldValue}>{seteo?.o2Setting ?? '—'}</Text>
+            <Text style={styles.fieldLabel}>{t('despacho.humidity')}</Text>
+            <Text style={styles.fieldValue}>{seteo?.humiditySetting ?? '—'}</Text>
           </View>
           <View style={styles.fieldRow}>
-            <Text style={styles.fieldLabel}>{t('despacho.co2')}</Text>
-            <Text style={styles.fieldValue}>{seteo?.co2Setting ?? '—'}</Text>
+            <Text style={styles.fieldLabel}>{t('despacho.ventilation')}</Text>
+            <Text style={styles.fieldValue}>{seteo?.ventilationSetting ?? '—'}</Text>
           </View>
           <View style={styles.fieldRow}>
             <Text style={styles.fieldLabel}>{t('despacho.nombreTecnico')}</Text>
@@ -221,7 +234,15 @@ export function DispatchDespachoPanel({
           </View>
           <View style={styles.fieldRow}>
             <Text style={styles.fieldLabel}>{t('insp.field.producto')}</Text>
-            <Text style={styles.fieldValue}>{producto || '—'}</Text>
+            {productoEditable && onProductoPress ? (
+              <Pressable style={styles.fieldValueRow} onPress={onProductoPress}>
+                <Text style={[styles.fieldValue, !producto && styles.fieldPlaceholder]}>
+                  {producto || PLACEHOLDER_PRODUCTO}
+                </Text>
+              </Pressable>
+            ) : (
+              <Text style={styles.fieldValue}>{producto || '—'}</Text>
+            )}
           </View>
 
           <Pressable
@@ -240,37 +261,46 @@ export function DispatchDespachoPanel({
         </>
       ) : null}
 
-      {sellosSlot}
+      {show('sellos') ? sellosSlot : null}
 
-      <Text style={styles.sectionTitleTeal}>{t('despacho.danosGateIn')}</Text>
-      {gateInDamages.map((line) => (
-        <Text
-          key={line.id}
-          style={[styles.damageLine, line.muted && styles.damageLineMuted]}
-        >
-          {line.display}
-        </Text>
-      ))}
+      {show('gateInDamages') ? (
+        <>
+          <Text style={styles.sectionTitleTeal}>{t('despacho.danosGateIn')}</Text>
+          {gateInDamages.map((line) => (
+            <Text
+              key={line.id}
+              style={[styles.damageLine, line.muted && styles.damageLineMuted]}
+            >
+              {line.display}
+            </Text>
+          ))}
+        </>
+      ) : null}
 
-      <Text style={styles.sectionTitleTeal}>{t('despacho.serviciosGateIn')}</Text>
-      {gateInServices.map((svc) => (
-        <View key={svc.id} style={styles.serviceRow}>
-          <Text style={styles.serviceLine}>
-            {svc.nombre} - - - {t('despacho.ejecutado')}: {svc.ejecutado ? t('common.si') : t('common.no')}
-          </Text>
-          <Pressable
-            style={styles.verBtn}
-            onPress={() =>
-              setServicePhotos({
-                title: svc.nombre,
-                uris: svc.washPhotoUris,
-              })
-            }
-          >
-            <Text style={styles.verBtnText}>{t('insp.btn.ver')}</Text>
-          </Pressable>
-        </View>
-      ))}
+      {show('gateInServices') ? (
+        <>
+          <Text style={styles.sectionTitleTeal}>{t('despacho.serviciosGateIn')}</Text>
+          {gateInServices.map((svc) => (
+            <View key={svc.id} style={styles.serviceRow}>
+              <Text style={styles.serviceLine}>
+                {svc.nombre} - - - {t('despacho.ejecutado')}:{' '}
+                {svc.ejecutado ? t('common.si') : t('common.no')}
+              </Text>
+              <Pressable
+                style={styles.verBtn}
+                onPress={() =>
+                  setServicePhotos({
+                    title: svc.nombre,
+                    uris: svc.washPhotoUris,
+                  })
+                }
+              >
+                <Text style={styles.verBtnText}>{t('insp.btn.ver')}</Text>
+              </Pressable>
+            </View>
+          ))}
+        </>
+      ) : null}
 
       <SelectModal
         visible={tipoPickerOpen}
@@ -338,6 +368,7 @@ const styles = StyleSheet.create({
   },
   fieldLabel: { fontSize: 14, fontWeight: '600', color: '#334155', flex: 1 },
   fieldValue: { fontSize: 14, color: '#64748B', textAlign: 'right', flex: 1 },
+  fieldPlaceholder: { color: '#94A3B8', fontStyle: 'italic' },
   fieldValueRow: { flex: 1, alignItems: 'flex-end' },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   switchTxt: { fontSize: 13, color: '#334155' },

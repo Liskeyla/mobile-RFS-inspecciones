@@ -46,6 +46,15 @@ export function takeInspectionDraft(key: string): InspectionUiDraft | undefined 
   return d;
 }
 
+/** Lee sin borrar — para caché de despacho que debe sobrevivir salir/volver. */
+export function getInspectionDraft(key: string): InspectionUiDraft | undefined {
+  return drafts.get(key);
+}
+
+export function clearInspectionDraft(key: string) {
+  drafts.delete(key);
+}
+
 export function putInspectionDraft(key: string, draft: InspectionUiDraft) {
   drafts.set(key, draft);
 }

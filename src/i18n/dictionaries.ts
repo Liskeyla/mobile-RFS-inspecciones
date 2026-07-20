@@ -48,7 +48,8 @@ export const DICT: Record<Lang, Dict> = {
     'menu.tile.registrarPreDespacho': 'Registrar PreDespacho',
     'menu.tile.registrarReposicion': 'Registrar Reposición',
     'menu.tile.registrarEvacuacion': 'Registrar Evacuación',
-    'menu.tile.pruebaLuz': 'Prueba de Luz',
+    'menu.tile.pruebaLuz': 'Prueba Interna',
+    'menu.tile.pruebaAgua': 'Prueba Externa',
     'menu.tile.moduloReefer': 'Módulo Reefer',
     'menu.tile.fotografia': 'Fotografía de servicios',
     'menu.tile.serviciosComplementarios': 'Servicios Complementarios',
@@ -79,6 +80,8 @@ export const DICT: Record<Lang, Dict> = {
     'insp.section.services': 'Servicios ingresados en el Gate in',
     'insp.section.observaciones': 'Observaciones',
     'insp.section.anexo': 'Registro de Documentación',
+    'insp.section.respaldoDespacho': 'Respaldo fotográfico Despacho',
+    'insp.section.descripcionDanos': 'Descripción de daños',
 
     // Inspección — campos
     'insp.field.codigo': 'Código de contenedor',
@@ -123,6 +126,7 @@ export const DICT: Record<Lang, Dict> = {
     'insp.btn.addOtros': '+ Añadir otro componente',
     'insp.btn.guardar': 'GUARDAR Y CONTINUAR',
     'insp.btn.confirmar': 'CONFIRMAR INSPECCIÓN',
+    'insp.btn.confirmarPrueba': 'CONFIRMAR PRUEBA',
     'insp.btn.cerrar': 'Cerrar',
     'insp.btn.listo': 'Listo',
 
@@ -174,6 +178,8 @@ export const DICT: Record<Lang, Dict> = {
     'insp.servicios.registrados': 'Servicios registrados: {n}',
     'insp.servicios.hint':
       'Registre los servicios realizados por el inspector en Gate In. En despacho verá lo registrado en inspección y podrá añadir evidencia y nuevos servicios.',
+    'insp.servicios.hintDespacho':
+      'Servicios ya ejecutados en operaciones previas (Gate In). En despacho solo consulta — el lavado ya debe estar realizado.',
     'insp.servicios.listadoTitulo': 'Listado de servicios',
     'insp.servicio.modalTitle': 'Registrar servicio — Gate In',
     'insp.servicio.modalTitleDespacho': 'Registrar servicio — Despacho',
@@ -222,12 +228,18 @@ export const DICT: Record<Lang, Dict> = {
     'insp.producto.editableHint': 'Indique para qué producto está destinada la unidad.',
     'insp.confirmar.title': 'CONFIRMAR INSPECCIÓN',
     'insp.confirmar.body':
-      'La inspección quedará lista para envío al backend cuando esté disponible.',
+      'El despacho / inspección quedará listo para envío al backend cuando esté disponible.',
+    'insp.confirmarPrueba.title': 'CONFIRMAR PRUEBA',
+    'insp.confirmarPrueba.body':
+      'La prueba quedará enviada al reporte DMS. ¿Desea continuar?',
     'insp.guardar.title': 'GUARDAR Y CONTINUAR',
-    'insp.guardar.body': 'Borrador guardado localmente (demo).',
+    'insp.guardar.body':
+      'Borrador guardado. Puede salir y al volver encontrará la información, fotos y videos registrados.',
+    'insp.guardar.pruebaBody':
+      'Borrador de la prueba guardado. Puede volver a la cola y continuar después.',
 
     // Despacho — colas y detalle
-    'despacho.booking.title': 'Cola de Despacho',
+    'despacho.booking.title': 'Cola de Bookings exportados',
     'despacho.booking.search': 'Buscar Booking',
     'despacho.booking.cliente': 'Cliente',
     'despacho.booking.booking': 'Booking',
@@ -240,10 +252,12 @@ export const DICT: Record<Lang, Dict> = {
     'despacho.booking.preasignados': 'C. Preasignado',
     'despacho.booking.numCont': 'N. contenedores',
     'despacho.booking.verContenedores': 'Ver cola de contenedores',
+    'despacho.booking.sinResultados': 'No hay bookings que coincidan con la búsqueda.',
     'despacho.container.title': 'Cola de despacho de contenedores',
     'despacho.container.titleBooking': 'Cola de despacho de contenedores',
     'despacho.container.search': 'Buscar Contenedor',
     'despacho.container.diasStock': 'días en Stock',
+    'despacho.container.sinResultados': 'No hay contenedores para este booking.',
     'despacho.container.seteoEjecutado': 'SETEO EJECUTADO',
     'despacho.container.sinSeteo': 'SIN SETEO',
     'despacho.configMaquina': 'Configuracion de maquina',
@@ -253,6 +267,8 @@ export const DICT: Record<Lang, Dict> = {
     'despacho.co2': 'Co2 Setting',
     'despacho.nombreTecnico': 'Nombre Técnico',
     'despacho.filtrosCortinas': 'Filtros Cortinas',
+    'despacho.humidity': 'Hummidity Setting',
+    'despacho.ventilation': 'Ventilation Setting',
     'despacho.verFotosSeteo': 'VER FOTOS DE SETEO',
     'despacho.cancelarSeteo': 'CANCELAR INSPECCIÓN DE SETTEO',
     'despacho.cancelarDespacho': 'CANCELAR INSPECCIÓN DE DESPACHO',
@@ -263,10 +279,59 @@ export const DICT: Record<Lang, Dict> = {
     'despacho.servicios.sinFotos': 'No hay fotos de lavado disponibles para este servicio.',
     'despacho.seteoRechazado': 'Seteo rechazado (demo).',
     'despacho.despachoCancelado': 'Despacho cancelado (demo).',
+    'despacho.demoLuz.banner':
+      'Solo RFS 3. Contenedores demo con estados simulados de Prueba de Luz en despacho.',
+    'despacho.demoLuz.bookingHint': 'Demo Prueba de Luz',
+    'despacho.producto.booking': 'Producto definido en el booking — no editable por contenedor.',
     'despacho.cancel.motivo': 'Motivo',
     'despacho.cancel.motivoPlaceholder': 'Ingrese el motivo…',
     'despacho.cancel.motivoRequerido': 'Debe ingresar un motivo.',
     'despacho.section.sellos': 'Sellos',
+    'despacho.pruebaLuz.titulo': 'Prueba de Luz',
+    'despacho.pruebaLuz.hintIntegracion':
+      'Solo aplica en despacho RFS 3. El video se envía al Reporte de Prueba de Luz y debe ser aprobado en oficina antes de confirmar el despacho.',
+    'despacho.pruebaLuz.noRequerida':
+      'El producto del booking no requiere Prueba de Luz en despacho RFS 3. El despacho puede continuar sin evidencia.',
+    'despacho.pruebaLuz.producto': 'Producto booking',
+    'despacho.pruebaLuz.cargandoEstado': 'Consultando estado de Prueba de Luz…',
+    'despacho.pruebaLuz.sinConexion':
+      'No se pudo consultar el DMS (puerto 3040). Use contenedores DEMOLUZ* para ver datos demo locales.',
+    'despacho.pruebaLuz.comentariosLabel': 'Comentarios del inspector',
+    'despacho.pruebaLuz.enviar': 'ENVIAR PRUEBA DE LUZ AL REPORTE',
+    'despacho.pruebaLuz.enviando': 'ENVIANDO…',
+    'despacho.pruebaLuz.videoRequerido': 'Debe grabar el video antes de enviar al reporte.',
+    'despacho.pruebaLuz.enviadoTitulo': 'Enviado al reporte',
+    'despacho.pruebaLuz.estado.aprobado': 'Prueba de Luz Aprobada',
+    'despacho.pruebaLuz.estado.noRequerida': 'Prueba de Luz no requerida',
+    'despacho.pruebaLuz.estado.sinConexion': 'Sin conexión al DMS',
+    'despacho.pruebaLuz.pendienteHint':
+      'En revisión en oficina. Puede solicitar revisión o revalidar.',
+    'despacho.pruebaLuz.rechazadoHint':
+      'No puede continuar. El contenedor vuelve a la cola de Prueba Interna/Externa. Use Revalidar cuando esté lista.',
+    'despacho.pruebaLuz.aprobadoHint': 'Validación completada. Puede continuar con el despacho.',
+    'despacho.pruebaLuz.aprobadoAutoTitulo': 'Prueba aprobada',
+    'despacho.pruebaLuz.revalidarSinVideo':
+      'Debe grabar el video de la nueva prueba antes de revalidar.',
+    'despacho.pruebaLuz.estado.pendiente': 'Prueba Interna Pendiente de Aprobación',
+    'despacho.pruebaLuz.estado.rechazado': 'Prueba Interna Rechazada',
+    'despacho.pruebaLuz.estado.sinPrueba': 'Sin Prueba Interna',
+    'despacho.pruebaLuz.sinPruebaInstruccion':
+      'Sin prueba registrada. Realícela en la cola de Prueba Interna/Externa y luego use Revalidar.',
+    'despacho.pruebaLuz.irAlModulo':
+      'Vaya a la cola de Prueba Interna/Externa del menú principal.',
+    'despacho.pruebaLuz.rechazoInfo': 'Detalle del rechazo',
+    'despacho.pruebaLuz.rechazoFecha': 'Fecha',
+    'despacho.pruebaLuz.rechazoUsuario': 'Rechazado por',
+    'despacho.pruebaLuz.rechazoMotivo': 'Motivo',
+    'despacho.pruebaLuz.historico': 'Historial de intentos',
+    'despacho.pruebaLuz.solicitarRevision': 'Solicitar revisión',
+    'despacho.pruebaLuz.revisionTitulo': 'Revisión solicitada',
+    'despacho.pruebaLuz.revisionEnviada': 'Revisión solicitada al DMS',
+    'despacho.pruebaLuz.revalidar': 'Revalidar',
+    'despacho.pruebaLuz.realizar': 'Realizar Prueba Interna',
+    'despacho.pruebaLuz.grabarNueva': 'Grabar nueva Prueba Interna',
+    'despacho.pruebaLuz.bloqueoDespacho':
+      'No puede confirmar el despacho hasta tener Prueba Interna aprobada.',
 
     // Inspección — Anexo (segmentos)
     'insp.backup.turno': 'Turno',
@@ -332,7 +397,8 @@ export const DICT: Record<Lang, Dict> = {
     'menu.tile.registrarPreDespacho': 'Register Pre-Dispatch',
     'menu.tile.registrarReposicion': 'Register Replenishment',
     'menu.tile.registrarEvacuacion': 'Register Evacuation',
-    'menu.tile.pruebaLuz': 'Light Test',
+    'menu.tile.pruebaLuz': 'Internal Test',
+    'menu.tile.pruebaAgua': 'External Test',
     'menu.tile.moduloReefer': 'Reefer Module',
     'menu.tile.fotografia': 'Service Photography',
     'menu.tile.serviciosComplementarios': 'Complementary Services',
@@ -363,6 +429,8 @@ export const DICT: Record<Lang, Dict> = {
     'insp.section.services': 'Services entered at Gate In',
     'insp.section.observaciones': 'Observations',
     'insp.section.anexo': 'Documentation register',
+    'insp.section.respaldoDespacho': 'Dispatch photographic backup',
+    'insp.section.descripcionDanos': 'Damage description',
 
     // Inspection — fields
     'insp.field.codigo': 'Container code',
@@ -407,6 +475,7 @@ export const DICT: Record<Lang, Dict> = {
     'insp.btn.addOtros': '+ Add another component',
     'insp.btn.guardar': 'SAVE AND CONTINUE',
     'insp.btn.confirmar': 'CONFIRM INSPECTION',
+    'insp.btn.confirmarPrueba': 'CONFIRM TEST',
     'insp.btn.cerrar': 'Close',
     'insp.btn.listo': 'Done',
 
@@ -458,6 +527,8 @@ export const DICT: Record<Lang, Dict> = {
     'insp.servicios.registrados': 'Services registered: {n}',
     'insp.servicios.hint':
       'Record services the inspector performed at Gate In. In dispatch you will see inspection data and can add photos and more services.',
+    'insp.servicios.hintDespacho':
+      'Services were already executed in prior operations (Gate In). At dispatch this is read-only — wash must already be done.',
     'insp.servicios.listadoTitulo': 'Service list',
     'insp.servicio.modalTitle': 'Register service — Gate In',
     'insp.servicio.modalTitleDespacho': 'Register service — Dispatch',
@@ -506,11 +577,17 @@ export const DICT: Record<Lang, Dict> = {
     'insp.producto.editableHint': 'Indicate which product the unit is intended for.',
     'insp.confirmar.title': 'CONFIRM INSPECTION',
     'insp.confirmar.body':
-      'The inspection will be ready to send to the backend when available.',
+      'Dispatch / inspection will be ready to send to the backend when available.',
+    'insp.confirmarPrueba.title': 'CONFIRM TEST',
+    'insp.confirmarPrueba.body':
+      'The test will be submitted to the DMS report. Continue?',
     'insp.guardar.title': 'SAVE AND CONTINUE',
-    'insp.guardar.body': 'Draft saved locally (demo).',
+    'insp.guardar.body':
+      'Draft saved. You can leave and return to find the recorded info, photos and videos.',
+    'insp.guardar.pruebaBody':
+      'Test draft saved. You can return to the queue and continue later.',
 
-    'despacho.booking.title': 'Dispatch Queue',
+    'despacho.booking.title': 'Exported Bookings Queue',
     'despacho.booking.search': 'Search Booking',
     'despacho.booking.cliente': 'Customer',
     'despacho.booking.booking': 'Booking',
@@ -523,10 +600,12 @@ export const DICT: Record<Lang, Dict> = {
     'despacho.booking.preasignados': 'Pre-assigned',
     'despacho.booking.numCont': 'No. containers',
     'despacho.booking.verContenedores': 'View container queue',
+    'despacho.booking.sinResultados': 'No bookings match your search.',
     'despacho.container.title': 'Container dispatch queue',
     'despacho.container.titleBooking': 'Container dispatch queue',
     'despacho.container.search': 'Search Container',
     'despacho.container.diasStock': 'days in stock',
+    'despacho.container.sinResultados': 'No containers for this booking.',
     'despacho.container.seteoEjecutado': 'SETUP DONE',
     'despacho.container.sinSeteo': 'NO SETUP',
     'despacho.configMaquina': 'Machine configuration',
@@ -536,6 +615,8 @@ export const DICT: Record<Lang, Dict> = {
     'despacho.co2': 'Co2 Setting',
     'despacho.nombreTecnico': 'Technician name',
     'despacho.filtrosCortinas': 'Curtain filters',
+    'despacho.humidity': 'Humidity Setting',
+    'despacho.ventilation': 'Ventilation Setting',
     'despacho.verFotosSeteo': 'VIEW SETUP PHOTOS',
     'despacho.cancelarSeteo': 'CANCEL SETUP INSPECTION',
     'despacho.cancelarDespacho': 'CANCEL DISPATCH INSPECTION',
@@ -546,10 +627,59 @@ export const DICT: Record<Lang, Dict> = {
     'despacho.servicios.sinFotos': 'No wash photos available for this service.',
     'despacho.seteoRechazado': 'Setup rejected (demo).',
     'despacho.despachoCancelado': 'Dispatch cancelled (demo).',
+    'despacho.demoLuz.banner':
+      'RFS 3 only. Demo containers with simulated Light Test states in dispatch.',
+    'despacho.demoLuz.bookingHint': 'Light Test demo',
+    'despacho.producto.booking': 'Product defined on the booking — not editable per container.',
     'despacho.cancel.motivo': 'Reason',
     'despacho.cancel.motivoPlaceholder': 'Enter reason…',
     'despacho.cancel.motivoRequerido': 'You must enter a reason.',
     'despacho.section.sellos': 'Seals',
+    'despacho.pruebaLuz.titulo': 'Light Test',
+    'despacho.pruebaLuz.hintIntegracion':
+      'RFS 3 dispatch only. Video is sent to the Light Test Report and must be approved in the office before confirming dispatch.',
+    'despacho.pruebaLuz.noRequerida':
+      'Booking product does not require Light Test on RFS 3 dispatch. Dispatch can continue without evidence.',
+    'despacho.pruebaLuz.producto': 'Booking product',
+    'despacho.pruebaLuz.cargandoEstado': 'Checking Light Test status…',
+    'despacho.pruebaLuz.sinConexion':
+      'Could not reach DMS (port 3040). Use DEMOLUZ* containers for local demo data.',
+    'despacho.pruebaLuz.comentariosLabel': 'Inspector comments',
+    'despacho.pruebaLuz.enviar': 'SEND LIGHT TEST TO REPORT',
+    'despacho.pruebaLuz.enviando': 'SENDING…',
+    'despacho.pruebaLuz.videoRequerido': 'Record the video before sending to the report.',
+    'despacho.pruebaLuz.enviadoTitulo': 'Sent to report',
+    'despacho.pruebaLuz.estado.aprobado': 'Light Test Approved',
+    'despacho.pruebaLuz.estado.noRequerida': 'Light Test not required',
+    'despacho.pruebaLuz.estado.sinConexion': 'No DMS connection',
+    'despacho.pruebaLuz.pendienteHint':
+      'Under office review. You may request a review or revalidate.',
+    'despacho.pruebaLuz.rechazadoHint':
+      'Cannot continue. The container returns to the Internal/External Test queue. Tap Revalidate when ready.',
+    'despacho.pruebaLuz.aprobadoHint': 'Validation complete. You may continue with dispatch.',
+    'despacho.pruebaLuz.aprobadoAutoTitulo': 'Test approved',
+    'despacho.pruebaLuz.revalidarSinVideo':
+      'Record the new test video before revalidating.',
+    'despacho.pruebaLuz.estado.pendiente': 'Internal Test Pending Approval',
+    'despacho.pruebaLuz.estado.rechazado': 'Internal Test Rejected',
+    'despacho.pruebaLuz.estado.sinPrueba': 'No Internal Test',
+    'despacho.pruebaLuz.sinPruebaInstruccion':
+      'No test recorded. Complete it in the Internal/External Test queue, then tap Revalidate.',
+    'despacho.pruebaLuz.irAlModulo':
+      'Go to the Internal/External Test queue in the main menu.',
+    'despacho.pruebaLuz.rechazoInfo': 'Rejection details',
+    'despacho.pruebaLuz.rechazoFecha': 'Date',
+    'despacho.pruebaLuz.rechazoUsuario': 'Rejected by',
+    'despacho.pruebaLuz.rechazoMotivo': 'Reason',
+    'despacho.pruebaLuz.historico': 'Attempt history',
+    'despacho.pruebaLuz.solicitarRevision': 'Request review',
+    'despacho.pruebaLuz.revisionTitulo': 'Review requested',
+    'despacho.pruebaLuz.revisionEnviada': 'Review request sent to DMS',
+    'despacho.pruebaLuz.revalidar': 'Revalidate',
+    'despacho.pruebaLuz.realizar': 'Perform Internal Test',
+    'despacho.pruebaLuz.grabarNueva': 'Record new Internal Test',
+    'despacho.pruebaLuz.bloqueoDespacho':
+      'Cannot confirm dispatch until Internal Test is approved.',
 
     // Inspection — Annex (segments)
     'insp.backup.turno': 'Shift',

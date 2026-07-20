@@ -19,6 +19,8 @@ export function slotTap(side: 'left' | 'right') {
 export const SLOT_BACKUP = 'backup-photo';
 export const SLOT_VIDEO_GENERAL = 'video-general';
 export const SLOT_SELLOS = 'sellos';
+export const SLOT_DESPACHO_RESPALDO_FOTO = 'despacho-respaldo-foto';
+export const SLOT_DESPACHO_RESPALDO_VIDEO = 'despacho-respaldo-video';
 
 export function slotOtros(rowId: string) {
   return `otros:${rowId}`;

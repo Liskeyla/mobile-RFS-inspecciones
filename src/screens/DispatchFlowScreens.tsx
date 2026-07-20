@@ -13,7 +13,7 @@ import { useAuth } from '../auth/AuthContext';
 import { resolveDemoProfile } from '../auth/webProfileStorage';
 import { useI18n } from '../i18n/I18nContext';
 import type { RootStackParamList } from '../navigation/AppNavigator';
-import { listDispatchBookings, listDispatchContainers } from '../services/dispatchService';
+import { DEMO_PRUEBA_LUZ_BOOKING_IDS, findDispatchBooking, listDispatchBookings, listDispatchContainers } from '../services/dispatchService';
 import type { DispatchBooking, DispatchContainerQueueItem } from '../types/dispatch';
 
 type BookingProps = NativeStackScreenProps<RootStackParamList, 'DespachoBookingCola'>;
@@ -21,22 +21,63 @@ type ContainerProps = NativeStackScreenProps<RootStackParamList, 'DespachoConten
 
 const BLUE_HEADER = '#1B3F6B';
 
-function DetailRow({ label, value }: { label: string; value: string }) {
+function BookingFieldRow({ label, value }: { label: string; value: string }) {
   return (
-    <View style={styles.detailRow}>
-      <Text style={styles.detailLabel}>{label}</Text>
-      <Text style={styles.detailValue}>{value}</Text>
+    <View style={styles.bookingFieldRow}>
+      <Text style={styles.bookingFieldLabel}>{label}</Text>
+      <Text style={styles.bookingFieldValue}>{value || '—'}</Text>
     </View>
   );
 }
 
-/** Cola de despacho por booking (evacuación y flujos con booking). */
+function BookingCard({
+  booking,
+  t,
+  onPress,
+}: {
+  booking: DispatchBooking;
+  t: (key: string) => string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      style={({ pressed }) => [
+        styles.bookingBlock,
+        pressed && styles.bookingBlockPressed,
+      ]}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${t('despacho.booking.booking')} ${booking.booking}`}
+    >
+      {booking.id && DEMO_PRUEBA_LUZ_BOOKING_IDS.has(booking.id) ? (
+        <Text style={styles.demoBookingHint}>{t('despacho.demoLuz.bookingHint')}</Text>
+      ) : null}
+      <BookingFieldRow label={t('despacho.booking.cliente')} value={booking.cliente} />
+      <BookingFieldRow label={t('despacho.booking.booking')} value={booking.booking} />
+      <BookingFieldRow label={t('despacho.booking.naviera')} value={booking.naviera} />
+      <BookingFieldRow label={t('despacho.booking.patio')} value={booking.patio} />
+      <BookingFieldRow label={t('despacho.booking.placa')} value={booking.placa} />
+      <BookingFieldRow label={t('despacho.booking.producto')} value={booking.producto} />
+      <BookingFieldRow label={t('despacho.booking.tipoCont')} value={booking.tipoContenedor} />
+      <BookingFieldRow label={t('despacho.booking.sellos')} value={booking.sellos} />
+      <BookingFieldRow
+        label={t('despacho.booking.preasignados')}
+        value={String(booking.contenedoresPreasignados)}
+      />
+      <BookingFieldRow
+        label={t('despacho.booking.numCont')}
+        value={String(booking.numeroContenedores)}
+      />
+    </Pressable>
+  );
+}
+
+/** Cola de bookings exportados — seleccionar booking → cola de contenedores. */
 export function DispatchBookingQueueScreen({ navigation }: BookingProps) {
   const { t } = useI18n();
   const [bookings, setBookings] = useState<DispatchBooking[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
-  const [selected, setSelected] = useState<DispatchBooking | null>(null);
 
   useLayoutEffect(() => {
     navigation.setOptions({ title: t('despacho.booking.title') });
@@ -61,7 +102,9 @@ export function DispatchBookingQueueScreen({ navigation }: BookingProps) {
     return bookings.filter(
       (b) =>
         b.booking.toUpperCase().includes(q) ||
-        b.cliente.toUpperCase().includes(q),
+        b.cliente.toUpperCase().includes(q) ||
+        b.producto.toUpperCase().includes(q) ||
+        b.placa.toUpperCase().includes(q),
     );
   }, [bookings, query]);
 
@@ -81,56 +124,31 @@ export function DispatchBookingQueueScreen({ navigation }: BookingProps) {
         placeholder={t('despacho.booking.search')}
         placeholderTextColor="#94A3B8"
         style={styles.searchUnderline}
+        autoCapitalize="characters"
       />
       <FlatList
         data={filtered}
         keyExtractor={(b) => b.id}
         contentContainerStyle={styles.listPad}
-        ListHeaderComponent={
-          selected ? (
-            <View style={styles.bookingCard}>
-              <DetailRow label={t('despacho.booking.cliente')} value={selected.cliente} />
-              <DetailRow label={t('despacho.booking.booking')} value={selected.booking} />
-              <DetailRow label={t('despacho.booking.naviera')} value={selected.naviera} />
-              <DetailRow label={t('despacho.booking.patio')} value={selected.patio} />
-              <DetailRow label={t('despacho.booking.placa')} value={selected.placa} />
-              <DetailRow label={t('despacho.booking.producto')} value={selected.producto} />
-              <DetailRow label={t('despacho.booking.tipoCont')} value={selected.tipoContenedor} />
-              <DetailRow label={t('despacho.booking.sellos')} value={selected.sellos} />
-              <DetailRow
-                label={t('despacho.booking.preasignados')}
-                value={String(selected.contenedoresPreasignados)}
-              />
-              <DetailRow
-                label={t('despacho.booking.numCont')}
-                value={String(selected.numeroContenedores)}
-              />
-              <Pressable
-                style={styles.primaryBtn}
-                onPress={() =>
-                  navigation.navigate('DespachoContenedorCola', { bookingId: selected.id })
-                }
-              >
-                <Text style={styles.primaryBtnText}>{t('despacho.booking.verContenedores')}</Text>
-              </Pressable>
-            </View>
-          ) : null
-        }
+        ItemSeparatorComponent={() => <View style={styles.bookingSeparator} />}
         renderItem={({ item }) => (
-          <Pressable
-            style={[styles.bookingRow, selected?.id === item.id && styles.bookingRowActive]}
-            onPress={() => setSelected(item)}
-          >
-            <Text style={styles.bookingRowTitle}>{item.booking}</Text>
-            <Text style={styles.bookingRowSub}>{item.cliente}</Text>
-          </Pressable>
+          <BookingCard
+            booking={item}
+            t={t}
+            onPress={() =>
+              navigation.navigate('DespachoContenedorCola', { bookingId: item.id })
+            }
+          />
         )}
+        ListEmptyComponent={
+          <Text style={styles.emptyText}>{t('despacho.booking.sinResultados')}</Text>
+        }
       />
     </View>
   );
 }
 
-/** Cola de contenedores para despacho / evacuación. */
+/** Cola de contenedores para despacho / evacuación (filtrada por booking). */
 export function DispatchContainerQueueScreen({ navigation, route }: ContainerProps) {
   const { profile } = useAuth();
   const { t } = useI18n();
@@ -139,14 +157,21 @@ export function DispatchContainerQueueScreen({ navigation, route }: ContainerPro
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
   const resolvedProfile = resolveDemoProfile(profile);
+  const booking = bookingId ? findDispatchBooking(bookingId) : undefined;
 
   useLayoutEffect(() => {
     navigation.setOptions({
-      title: bookingId ? t('despacho.container.titleBooking') : t('despacho.container.title'),
+      title: booking
+        ? `${t('despacho.container.titleBooking')} · ${booking.booking}`
+        : t('despacho.container.title'),
     });
-  }, [navigation, t, bookingId]);
+  }, [navigation, t, booking]);
 
   useEffect(() => {
+    if (!bookingId) {
+      navigation.replace('DespachoBookingCola');
+      return;
+    }
     let cancelled = false;
     (async () => {
       setLoading(true);
@@ -160,7 +185,7 @@ export function DispatchContainerQueueScreen({ navigation, route }: ContainerPro
     return () => {
       cancelled = true;
     };
-  }, [bookingId]);
+  }, [bookingId, navigation]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toUpperCase();
@@ -173,7 +198,10 @@ export function DispatchContainerQueueScreen({ navigation, route }: ContainerPro
       item.seteoStatus === 'EJECUTADO'
         ? t('despacho.container.seteoEjecutado')
         : t('despacho.container.sinSeteo');
-    return `${item.containerCode}-${item.shippingLine} - ${item.daysInStockMin} ${t('despacho.container.diasStock')} - ${item.daysInStockMax} ${t('despacho.container.diasStock')}, ${seteoLabel}`;
+    const base = `${item.containerCode}-${item.shippingLine} - ${item.daysInStockMin} ${t('despacho.container.diasStock')} - ${item.daysInStockMax} ${t('despacho.container.diasStock')}, ${seteoLabel}`;
+    return item.demoPruebaLuzLabel
+      ? `${base}\n${item.demoPruebaLuzLabel}${booking?.producto ? ` · ${booking.producto}` : ''}`
+      : base;
   };
 
   if (loading) {
@@ -186,12 +214,25 @@ export function DispatchContainerQueueScreen({ navigation, route }: ContainerPro
 
   return (
     <View style={styles.screen}>
+      {booking ? (
+        <View style={styles.containerBookingBanner}>
+          <Text style={styles.containerBookingLabel}>{t('despacho.booking.booking')}</Text>
+          <Text style={styles.containerBookingValue}>{booking.booking}</Text>
+          <Text style={styles.containerBookingSub}>
+            {booking.cliente} · {booking.producto}
+          </Text>
+          {bookingId && DEMO_PRUEBA_LUZ_BOOKING_IDS.has(bookingId) ? (
+            <Text style={styles.demoLuzBanner}>{t('despacho.demoLuz.banner')}</Text>
+          ) : null}
+        </View>
+      ) : null}
       <TextInput
         value={query}
         onChangeText={setQuery}
         placeholder={t('despacho.container.search')}
         placeholderTextColor="#94A3B8"
         style={styles.searchUnderline}
+        autoCapitalize="characters"
       />
       <FlatList
         data={filtered}
@@ -199,14 +240,15 @@ export function DispatchContainerQueueScreen({ navigation, route }: ContainerPro
         contentContainerStyle={styles.listPad}
         renderItem={({ item }) => (
           <Pressable
-            style={styles.containerLine}
+            style={({ pressed }) => [styles.containerLine, pressed && styles.containerLinePressed]}
             onPress={() =>
               navigation.navigate('Inspeccion', {
                 containerCode: item.containerCode,
                 backupMode: 'despacho',
                 demoProfile: resolvedProfile ?? undefined,
-                dispatchProducto: item.producto,
+                dispatchProducto: booking?.producto ?? '',
                 dispatchTipoRefrigerado: item.tipoRefrigerado,
+                dispatchBooking: booking?.booking,
                 dispatchSeteoStatus: item.seteoStatus,
               })
             }
@@ -214,6 +256,9 @@ export function DispatchContainerQueueScreen({ navigation, route }: ContainerPro
             <Text style={styles.containerLineText}>{renderLine(item)}</Text>
           </Pressable>
         )}
+        ListEmptyComponent={
+          <Text style={styles.emptyText}>{t('despacho.container.sinResultados')}</Text>
+        }
       />
     </View>
   );
@@ -225,7 +270,7 @@ const styles = StyleSheet.create({
   searchUnderline: {
     marginHorizontal: 16,
     marginTop: 12,
-    marginBottom: 8,
+    marginBottom: 4,
     fontSize: 15,
     borderBottomWidth: 1,
     borderBottomColor: '#CBD5E1',
@@ -233,45 +278,76 @@ const styles = StyleSheet.create({
     color: '#0f172a',
   },
   listPad: { paddingBottom: 24 },
-  bookingRow: {
+  bookingBlock: {
     paddingHorizontal: 16,
     paddingVertical: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#E2E8F0',
+    backgroundColor: '#fff',
   },
-  bookingRowActive: { backgroundColor: '#F0F9FF' },
-  bookingRowTitle: { fontSize: 15, fontWeight: '700', color: '#0f172a' },
-  bookingRowSub: { fontSize: 13, color: '#64748B', marginTop: 4 },
-  bookingCard: {
-    margin: 16,
-    padding: 12,
-    backgroundColor: '#F8FAFC',
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
+  demoBookingHint: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#64748B',
+    textTransform: 'uppercase',
+    marginBottom: 8,
   },
-  detailRow: {
+  bookingBlockPressed: { backgroundColor: '#F8FAFC' },
+  bookingSeparator: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: '#CBD5E1',
+    marginHorizontal: 16,
+  },
+  bookingFieldRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingVertical: 8,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#E2E8F0',
+    alignItems: 'flex-start',
+    paddingVertical: 5,
   },
-  detailLabel: { fontSize: 14, fontWeight: '700', color: '#334155', flex: 1 },
-  detailValue: { fontSize: 14, color: '#64748B', flex: 1.2, textAlign: 'right' },
-  primaryBtn: {
-    marginTop: 16,
-    backgroundColor: '#0D9488',
-    borderRadius: 6,
-    paddingVertical: 14,
-    alignItems: 'center',
+  bookingFieldLabel: {
+    width: 132,
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#64748B',
+    paddingRight: 8,
   },
-  primaryBtnText: { color: '#fff', fontWeight: '700', fontSize: 14 },
+  bookingFieldValue: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '400',
+    color: '#1E293B',
+    lineHeight: 20,
+  },
+  emptyText: {
+    textAlign: 'center',
+    color: '#64748B',
+    fontSize: 14,
+    marginTop: 32,
+    paddingHorizontal: 24,
+  },
+  containerBookingBanner: {
+    marginHorizontal: 16,
+    marginTop: 10,
+    marginBottom: 4,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    backgroundColor: '#F0F9FF',
+    borderRadius: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: '#BAE6FD',
+  },
+  containerBookingLabel: { fontSize: 11, fontWeight: '700', color: '#0369A1', textTransform: 'uppercase' },
+  containerBookingValue: { fontSize: 16, fontWeight: '800', color: '#0C4A6E', marginTop: 2 },
+  containerBookingSub: { fontSize: 12, color: '#475569', marginTop: 4 },
+  demoLuzBanner: {
+    fontSize: 12,
+    color: '#64748B',
+    marginTop: 8,
+    lineHeight: 18,
+  },
   containerLine: {
     paddingHorizontal: 16,
     paddingVertical: 14,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: '#E2E8F0',
   },
+  containerLinePressed: { backgroundColor: '#F8FAFC' },
   containerLineText: { fontSize: 14, color: '#334155', lineHeight: 20 },
 });
