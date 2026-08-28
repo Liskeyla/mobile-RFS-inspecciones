@@ -825,29 +825,6 @@ export function ServicePhotoResultScreen({
   );
 }
 
-/** Servicios complementarios — flujo distinto a inspección/despacho. */
-export function ComplementaryServicesScreen() {
-  return (
-    <ScrollView style={styles.compScroll} contentContainerStyle={styles.compContent}>
-      <Text style={styles.compHead}>Servicios complementarios</Text>
-      <Text style={styles.compLead}>
-        Seleccione el tipo de servicio a documentar. No utiliza el formulario de inspección Dry.
-      </Text>
-
-      {['Lavado especial', 'Refrigeración adicional', 'Sellado extra', 'Otro'].map((t) => (
-        <Pressable
-          key={t}
-          style={({ pressed }) => [styles.compCard, pressed && { opacity: 0.92 }]}
-          onPress={() => Alert.alert(t, 'Flujo de servicio (demo).')}
-        >
-          <Text style={styles.compCardTxt}>{t}</Text>
-          <Ionicons name="chevron-forward" size={20} color="#64748B" />
-        </Pressable>
-      ))}
-    </ScrollView>
-  );
-}
-
 const styles = StyleSheet.create({
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: SCREEN_BG },
   loadingText: { marginTop: 10, color: '#64748B' },

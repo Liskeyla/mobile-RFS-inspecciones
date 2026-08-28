@@ -25,7 +25,6 @@ import {
   PtiPostRepairRegistroDetalleScreen,
 } from '../screens/PtiPostRepairScreens';
 import {
-  ComplementaryServicesScreen,
   LightTestDetailScreen,
   OperativeQueueScreen,
   WaterTestDetailScreen,
@@ -33,6 +32,21 @@ import {
   ServicePhotoResultScreen,
   ServicePhotoSearchScreen,
 } from '../screens/OperationalModuleScreens';
+import { ComplementaryServicesScreen } from '../screens/complementary/ComplementaryServicesScreen';
+import { GpsHubScreen } from '../screens/gps/GpsHubScreen';
+import { GpsContainersScreen } from '../screens/gps/GpsContainersScreen';
+import { GpsModemsScreen } from '../screens/gps/GpsModemsScreen';
+import { GpsWarrantyScreen } from '../screens/gps/GpsWarrantyScreen';
+import { GpsOperacionesScreen } from '../screens/gps/GpsOperacionesScreen';
+import { GpsRevisionScreen } from '../screens/gps/GpsRevisionScreen';
+import { GpsRevisionDetalleScreen } from '../screens/gps/GpsRevisionDetalleScreen';
+import { GpsVerificacionFisicaScreen } from '../screens/gps/GpsVerificacionFisicaScreen';
+import { GpsReparacionGlobeTrackerScreen } from '../screens/gps/GpsReparacionGlobeTrackerScreen';
+import { GpsInstalacionScreen } from '../screens/gps/GpsInstalacionScreen';
+import { GpsInstalacionAsistenteScreen } from '../screens/gps/GpsInstalacionAsistenteScreen';
+import { GpsRepairsScreen } from '../screens/gps/GpsRepairsScreen';
+import { GpsRepairDetailScreen } from '../screens/gps/GpsRepairDetailScreen';
+import { GpsCreateRepairScreen } from '../screens/gps/GpsCreateRepairScreen';
 import type { AppProfileId } from '../auth/types';
 import { ReeferHubScreen } from '../screens/ReeferHubScreen';
 import { ReeferInspectionListScreen } from '../screens/ReeferInspectionListScreen';
@@ -98,6 +112,49 @@ export type RootStackParamList = {
   FotoServiciosBuscar: undefined;
   FotoServiciosResultado: { query: string };
   ServiciosComplementarios: undefined;
+  GpsHub: undefined;
+  GpsContenedores: undefined;
+  GpsModems: undefined;
+  GpsDanadosGarantia: undefined;
+  GpsOperaciones: undefined;
+  GpsRevision: undefined;
+  GpsRevisionDetalle: { revisionId: string; containerNumber: string };
+  GpsVerificacionFisica: {
+    revisionId: string;
+    containerNumber: string;
+    linea: string;
+    tecnico: string;
+    torre: string;
+    maquina: string;
+    marcaGps: string;
+    modeloGps: string;
+    modeloContenedor: string;
+    softwareControlador: string;
+    pnDispositivo: string;
+    observaciones: string;
+    modemSerial: string | null;
+  };
+  GpsReparacionGlobeTracker: {
+    revisionId: string;
+    containerNumber: string;
+    linea: string;
+    tecnico: string;
+    torre: string;
+    maquina: string;
+    marcaGps: string;
+    modeloGps: string;
+    modeloContenedor: string;
+    softwareControlador: string;
+    pnDispositivo: string;
+    observaciones: string;
+    modemSerial: string | null;
+    hallazgosVerificacion: string;
+  };
+  GpsInstalacion: undefined;
+  GpsInstalacionAsistente: { installId: string; containerNumber: string };
+  GpsReparaciones: undefined;
+  GpsReparacionDetalle: { repairId: string };
+  GpsCrearReparacion: undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -161,6 +218,72 @@ export function AppNavigator() {
         name="ServiciosComplementarios"
         component={ComplementaryServicesScreen}
         options={{ title: 'Servicios complementarios' }}
+      />
+      <Stack.Screen name="GpsHub" component={GpsHubScreen} options={{ title: 'Servicio de GPS' }} />
+      <Stack.Screen
+        name="GpsContenedores"
+        component={GpsContainersScreen}
+        options={{ title: 'Contenedores GPS' }}
+      />
+      <Stack.Screen
+        name="GpsModems"
+        component={GpsModemsScreen}
+        options={{ title: 'Dispositivo Modem - GPS' }}
+      />
+      <Stack.Screen
+        name="GpsDanadosGarantia"
+        component={GpsWarrantyScreen}
+        options={{ title: 'Dañados-Garantía' }}
+      />
+      <Stack.Screen
+        name="GpsOperaciones"
+        component={GpsOperacionesScreen}
+        options={{ title: 'Operaciones GPS' }}
+      />
+      <Stack.Screen
+        name="GpsRevision"
+        component={GpsRevisionScreen}
+        options={{ title: 'Revisión GPS' }}
+      />
+      <Stack.Screen
+        name="GpsRevisionDetalle"
+        component={GpsRevisionDetalleScreen}
+        options={({ route }) => ({ title: route.params.containerNumber })}
+      />
+      <Stack.Screen
+        name="GpsVerificacionFisica"
+        component={GpsVerificacionFisicaScreen}
+        options={{ title: 'Revisión · Verificación física' }}
+      />
+      <Stack.Screen
+        name="GpsReparacionGlobeTracker"
+        component={GpsReparacionGlobeTrackerScreen}
+        options={{ title: 'Reparación GPS' }}
+      />
+      <Stack.Screen
+        name="GpsInstalacion"
+        component={GpsInstalacionScreen}
+        options={{ title: 'Instalación GPS' }}
+      />
+      <Stack.Screen
+        name="GpsInstalacionAsistente"
+        component={GpsInstalacionAsistenteScreen}
+        options={({ route }) => ({ title: route.params.containerNumber })}
+      />
+      <Stack.Screen
+        name="GpsReparaciones"
+        component={GpsRepairsScreen}
+        options={{ title: 'Reparación GPS' }}
+      />
+      <Stack.Screen
+        name="GpsReparacionDetalle"
+        component={GpsRepairDetailScreen}
+        options={{ title: 'Detalle Reparación' }}
+      />
+      <Stack.Screen
+        name="GpsCrearReparacion"
+        component={GpsCreateRepairScreen}
+        options={{ title: 'Crear Reparación GPS' }}
       />
       <Stack.Screen
         name="DespachoBookingCola"
